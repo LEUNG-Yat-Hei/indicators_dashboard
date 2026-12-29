@@ -3,7 +3,7 @@
   "source": "Hang Seng Indexes Company Limited",
   "source_url": "https://www.hsi.com.hk/en-hk/indexes/all-indexes/",
   "definition": "Hang Seng Stock Connect China AH Premium Index (HSAHP): average A-share premium over H shares; 100 = par, >100 = A-share premium, <100 = A-share discount",
-  "scraped_at": "2026-12-29T06:41:33.872116+00:00",
+  "scraped_at": "2026-12-29T09:36:16.680388+00:00",
   "data_as_of": "2026-12-28",
   "count": 1266,
   "date_range": [

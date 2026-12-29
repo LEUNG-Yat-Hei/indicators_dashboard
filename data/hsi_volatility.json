@@ -6,12 +6,12 @@
   "definition": "HSI Volatility Index, daily OHLC values in index points",
   "frequency": "1d",
   "note": "Yahoo Finance data may be delayed; the latest observation may be provisional.",
-  "scraped_at": "2026-12-29T07:36:19.232466+00:00",
-  "data_as_of": "2026-12-28",
-  "count": 5799,
+  "scraped_at": "2026-12-29T09:36:17.378438+00:00",
+  "data_as_of": "2026-12-29",
+  "count": 5800,
   "date_range": [
    "2003-06-19",
-   "2026-12-28"
+   "2026-12-29"
   ]
  },
  "data": [
@@ -46405,6 +46405,14 @@
    "High": 19.5,
    "Low": 19.2700004578,
    "Close": 19.4699993134,
+   "Volume": 0
+  },
+  {
+   "Date": "2026-12-29",
+   "Open": 19.3199996948,
+   "High": 19.5499992371,
+   "Low": 19.2900009155,
+   "Close": 19.5,
    "Volume": 0
   }
  ]
