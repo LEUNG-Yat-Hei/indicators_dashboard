@@ -1,0 +1,110 @@
+name: Update and deploy dashboard
+
+on:
+  push:
+    branches:
+      - main
+  schedule:
+    # 09:30 UTC = 17:30 Hong Kong time
+    - cron: "30 9 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  pages: write
+  id-token: write
+
+concurrency:
+  group: dashboard-deployment
+  cancel-in-progress: false
+
+jobs:
+  update-and-deploy:
+    # Run manual deployments on main as well.
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+
+    env:
+      TZ: Asia/Hong_Kong
+
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      # Scrape only on scheduled and manual runs, not on every code push.
+      - name: Set up Python
+        if: github.event_name != 'push'
+        uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97 # v7.0.0
+        with:
+          python-version-file: .python-version
+
+      - name: Install uv
+        if: github.event_name != 'push'
+        uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
+        with:
+          version: latest-known
+          require-checksums: true
+
+      - name: Install Python dependencies
+        if: github.event_name != 'push'
+        run: uv sync --locked
+
+      - name: Update daily HSI prices
+        if: github.event_name != 'push'
+        run: uv run --locked python scraper/hsi_market_price.py --update
+
+      - name: Calculate RSI and BIAS
+        if: github.event_name != 'push'
+        run: uv run --locked python scraper/hsi_rsi_bias.py
+
+      - name: Update market breadth
+        if: github.event_name != 'push'
+        run: uv run --locked python scraper/scrape_f10_breadth.py --force
+
+      - name: Update AH premium
+        if: github.event_name != 'push'
+        run: uv run --locked python scraper/scrape_hsahp.py --force
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+
+      - name: Install frontend dependencies
+        working-directory: frontend
+        run: npm ci
+
+      - name: Build dashboard
+        working-directory: frontend
+        run: npm run build
+
+      - name: Commit updated data
+        if: github.event_name != 'push'
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -- data/hsi_20y_daily.json data/hsi_indicators.json data/hsi_breadth.json data/hsahp.json
+          if git diff --cached --quiet; then
+            echo "No data changes"
+          else
+            git commit -m "Update market data"
+            git push origin "HEAD:$GITHUB_REF"
+          fi
+
+      - name: Configure GitHub Pages
+        uses: actions/configure-pages@v5
+
+      - name: Upload dashboard
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: frontend/out
+
+      - name: Deploy dashboard
+        id: deployment
+        uses: actions/deploy-pages@v4
