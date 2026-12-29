@@ -1,6 +1,8 @@
 import { strict as assert } from "node:assert";
+import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import { parseDailyData, parseIndicatorData, validateIndicatorPrices } from "./price-data.ts";
+import { parseVolatilityData } from "./volatility-data.ts";
 
 const daily = { Date: "2026-12-29", Open: 100, High: 110, Low: 90, Close: 105, Volume: 0 };
 const indicator = { Date: daily.Date, Close: 105, RSI7: 55, RSI14: 50, RSI30: 45, BIAS60: -1.5, BIAS120: 2.5 };
@@ -56,4 +58,12 @@ test("validates indicator prices against daily closes within rounding tolerance"
   assert.doesNotThrow(() => validateIndicatorPrices(prices, rows));
   assert.throws(() => validateIndicatorPrices(parseDailyData([{ ...daily, Close: 105.01 }]), rows));
   assert.throws(() => validateIndicatorPrices(parseDailyData([{ ...daily, Date: "2026-12-28" }]), rows));
+});
+
+test("repository market datasets are valid and indicators match prices", () => {
+  const load = (name) => JSON.parse(readFileSync(new URL(`../../data/${name}`, import.meta.url), "utf8"));
+  const prices = parseDailyData(load("hsi_20y_daily.json"));
+  const indicators = parseIndicatorData(load("hsi_indicators.json"));
+  validateIndicatorPrices(prices, indicators);
+  assert.ok(parseVolatilityData(load("hsi_volatility.json")).length > 0);
 });
