@@ -14,6 +14,17 @@ checks the indicator's dates and rounded closes against the price data. Keep bot
 and run the frontend process with `frontend/` as its working directory,
 including when deploying.
 
+A separate two-pane chart compares HSI daily closes with the HSI Volatility
+Index (VHSI, Yahoo Finance ticker `^HSIL`) from
+[`../data/hsi_volatility.json`](../data/hsi_volatility.json). The index reflects
+expected volatility over approximately 30 days. Both panes share a date axis,
+range selector, navigator and tooltip, while their vertical axes scale
+independently. Missing dates are gaps, not forward-filled. The two datasets
+may have different coverage and latest dates; Yahoo data may be delayed and
+the latest daily observation may be provisional. The VHSI pane marks 18 and
+below in red and 25 and above in green. These are reference levels, not trading
+signals.
+
 A separate section beneath the technical chart displays the Hang Seng Stock
 Connect China AH Premium Index (HSAHP) from [`../data/hsahp.json`](../data/hsahp.json), supplied by
 [Hang Seng Indexes](https://www.hsi.com.hk/en-hk/indexes/all-indexes/).
@@ -23,7 +34,10 @@ date are shown separately. Observations on dates absent from the HSI file
 are retained; missing AH observations on HSI trading dates are gaps, not
 forward-filled values. Its chart has its own range selector, navigator,
 tooltip and visible-range readout; it does not share the HSI chart's range.
-Keep the AH JSON in `data/`.
+Its background marks values below 100 in red, 100–120 in light red,
+150–160 in light green and above 160 in green; 120–150 is unshaded.
+These are illustrative observation ranges, not official trading thresholds
+or buy/sell signals. Keep the AH JSON in `data/`.
 
 The market breadth panel above the main chart reads
 [`../data/hsi_breadth.json`](../data/hsi_breadth.json) on each request. It displays the
@@ -73,5 +87,5 @@ Open [http://localhost:3000](http://localhost:3000) or
 
 Run `npm run lint` and `npm run build` from `frontend/` to check the application.
 On Node.js 22.18 or later, run
-`node --test app/price-data.test.mjs app/breadth-data.test.mjs app/hsahp-data.test.mjs app/kpi-math.test.mjs app/chart-range.test.mjs`
+`node --test app/price-data.test.mjs app/breadth-data.test.mjs app/hsahp-data.test.mjs app/volatility-data.test.mjs app/kpi-math.test.mjs app/chart-range.test.mjs`
 to check data validation, date alignment and KPI calculations.

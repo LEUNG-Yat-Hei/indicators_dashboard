@@ -6,7 +6,7 @@ import { LineSeries } from "@highcharts/react/series/Line";
 import { Accessibility } from "@highcharts/react/modules/Accessibility";
 import type { Chart } from "highcharts";
 import { useState } from "react";
-import { seriesColors } from "./series-colors";
+import { seriesColors, thresholdBandColors, thresholdColors } from "./series-colors";
 import VisibleRange from "./visible-range";
 import { lineWidthForRange } from "./chart-range";
 
@@ -76,7 +76,18 @@ const options: ChartOptions = {
     gridLineColor: "#e2e4e8",
     softMin: 100,
     softMax: 100,
-    plotLines: [{ value: 100, color: "#012551", width: 1, dashStyle: "Dash", zIndex: 2 }],
+    plotBands: [
+      { from: 0, to: 100, color: thresholdBandColors.red },
+      { from: 100, to: 120, color: thresholdBandColors.redLight },
+      { from: 150, to: 160, color: thresholdBandColors.greenLight },
+      { from: 160, to: Number.MAX_VALUE, color: thresholdBandColors.green },
+    ],
+    plotLines: [
+      { value: 100, color: thresholdColors.red, width: 1.5, zIndex: 2 },
+      { value: 120, color: thresholdColors.redLight, width: 1.5, dashStyle: "Dash", zIndex: 2 },
+      { value: 150, color: thresholdColors.greenLight, width: 1.5, dashStyle: "Dash", zIndex: 2 },
+      { value: 160, color: thresholdColors.green, width: 1.5, zIndex: 2 },
+    ],
   },
   tooltip: {
     split: false,
@@ -103,7 +114,7 @@ export default function HsahpChart({ data }: { data: [number, number | null][] }
         {!chart && <div className="chart-loading-message" role="status">正在加载 AH 股溢价图表…</div>}
         <StockChart options={options} callback={setChart} containerProps={{ className: `hsahp-chart${chart ? "" : " stock-chart-loading"}` }}>
           <Accessibility
-            description="恒生沪深港通中国 AH 股溢价指数，100 点代表平价。可使用时间范围按钮或导航器查看不同区间。"
+            description="恒生沪深港通中国 AH 股溢价指数，100 点代表平价。背景色带标示低于 100 点红色、100 至 120 点浅红色、150 至 160 点浅绿色及高于 160 点绿色；120 至 150 点为无色参考区间。这些区间并非买卖信号。可使用时间范围按钮或导航器查看不同区间。"
             point={{ dateFormat: "%Y年%m月%d日", valueDecimals: 2, valueSuffix: " 点" }}
             series={{ pointDescriptionEnabledThreshold: 500 }}
           />

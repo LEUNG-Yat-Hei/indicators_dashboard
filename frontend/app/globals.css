@@ -107,6 +107,8 @@ h1::after { width: 70px; background: #0446a5; }
 .chart-loading-message { position: absolute; inset: 0; display: grid; place-items: center; font-size: 13px; }
 .stock-chart { width: 100%; height: clamp(420px, 85dvh, 880px); margin-top: 4px; }
 .hsahp-chart { width: 100%; height: clamp(380px, 50dvh, 480px); margin-top: 4px; }
+.volatility-chart { width: 100%; height: clamp(480px, 65dvh, 680px); margin-top: 4px; }
+.volatility-legend { margin-top: 8px; font-size: 12px; }
 .hsahp-latest { font-variant-numeric: tabular-nums; white-space: nowrap; }
 .hsahp-latest span, .hsahp-latest strong { display: block; }
 .hsahp-latest span { font-size: 12px; }

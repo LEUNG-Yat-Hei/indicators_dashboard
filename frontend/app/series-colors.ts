@@ -7,6 +7,7 @@ export const seriesColors = {
   rsi14: "#6333a0",
   rsi30: "#462073",
   hsahp: "#31566a",
+  volatility: "#9b4700",
   bias60: "#9b4700",
   bias120: "#704610",
 } as const;

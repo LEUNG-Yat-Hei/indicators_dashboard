@@ -5,11 +5,13 @@ import { Suspense } from "react";
 import PriceChart from "./price-chart";
 import BreadthChart from "./breadth-chart";
 import HsahpChart from "./hsahp-chart";
+import VolatilityChart from "./volatility-chart";
 import { parseBreadthData } from "./breadth-data";
 import KpiTiles, { Sparkline } from "./kpi-tiles";
 import { seriesColors } from "./series-colors";
 import { alignHsahpData, parseHsahpData } from "./hsahp-data";
 import { parseDailyData, parseIndicatorData, validateIndicatorPrices } from "./price-data";
+import { alignVolatilityData, parseVolatilityData } from "./volatility-data";
 
 const numberFormat = new Intl.NumberFormat("zh-CN", {
   minimumFractionDigits: 2,
@@ -37,6 +39,10 @@ async function loadHsahpData() {
   return parseHsahpData(await loadJson("hsahp.json"));
 }
 
+async function loadVolatilityData() {
+  return parseVolatilityData(await loadJson("hsi_volatility.json"));
+}
+
 function displayDate(date: string) {
   return date.replaceAll("-", ".");
 }
@@ -55,12 +61,13 @@ export default function Home() {
 
 async function Dashboard() {
   // await connection();
-  const [records, indicatorRecords, breadthRecords, hsahpRecords] = await Promise.all([loadDailyData(), loadIndicatorData(), loadBreadthData(), loadHsahpData()]);
+  const [records, indicatorRecords, breadthRecords, hsahpRecords, volatilityRecords] = await Promise.all([loadDailyData(), loadIndicatorData(), loadBreadthData(), loadHsahpData(), loadVolatilityData()]);
   validateIndicatorPrices(records, indicatorRecords);
   const indicatorsByDate = new Map(indicatorRecords.map((record) => [record.date, record]));
   const latestIndicator = indicatorRecords[indicatorRecords.length - 1];
   const latestBreadth = breadthRecords[breadthRecords.length - 1];
   const latestHsahp = hsahpRecords[hsahpRecords.length - 1];
+  const latestVolatility = volatilityRecords[volatilityRecords.length - 1];
   const latest = records[records.length - 1];
   const previous = records.at(-2);
   const change = previous ? latest.close - previous.close : null;
@@ -149,13 +156,22 @@ async function Dashboard() {
           <p className="chart-note">指标数据：{displayDate(indicatorRecords[0].date)} — {displayDate(latestIndicator.date)}。RSI 的 20、30、70 和 80 为红绿阈值，50 及 BIAS 的 0% 为参考水平，并非买卖信号；缺少指标数据的日期不显示数值。</p>
         </section>
 
+        <section className="panel chart-panel" aria-labelledby="volatility-title">
+          <div className="panel-heading">
+            <div><h2 id="volatility-title">恒指波幅指数</h2><p>恒生指数与恒指波幅指数（VHSI / ^HSIL）日线对比</p></div>
+            <div className="hsahp-latest"><span>波幅数据截至 {displayDate(latestVolatility.date)}</span><strong>{numberFormat.format(latestVolatility.close)} 点</strong></div>
+          </div>
+          <VolatilityChart data={alignVolatilityData(records, volatilityRecords)} />
+          <p className="chart-note">恒指波幅指数反映市场对未来约 30 日恒生指数波动率的预期。背景色带：18 点及以下为红色，25 点及以上为绿色；这些是参考水平，并非买卖信号。上、下图共用日期轴；缺失数据不作填补。波幅数据区间：{displayDate(volatilityRecords[0].date)} — {displayDate(latestVolatility.date)}；恒指数据区间：{displayDate(records[0].date)} — {displayDate(latest.date)}。波幅数据来源：<a href="https://finance.yahoo.com/quote/%5EHSIL/" target="_blank" rel="noreferrer">Yahoo Finance</a>；<a href="https://www.hsi.com.hk/eng/indexes/all-indexes/volatilityindex" target="_blank" rel="noreferrer">指数说明</a>。历史数据可能延迟，最新日值可能尚未收盘。</p>
+        </section>
+
         <section className="panel chart-panel" aria-labelledby="hsahp-title">
           <div className="panel-heading">
             <div><h2 id="hsahp-title">AH 股溢价指数</h2><p>恒生沪深港通中国 AH 股溢价指数（HSAHP）</p></div>
             <div className="hsahp-latest"><span>最新数据 · {displayDate(latestHsahp.date)}</span><strong>{numberFormat.format(latestHsahp.hsahp)} 点</strong></div>
           </div>
           <HsahpChart data={alignHsahpData(hsahpRecords, records.map((record) => record.date))} />
-          <p className="chart-note">数据区间：{displayDate(hsahpRecords[0].date)} — {displayDate(latestHsahp.date)}。100 点代表平价，高于／低于 100 分别代表 A 股相对 H 股溢价／折价。数据来源：<a href="https://www.hsi.com.hk/en-hk/indexes/all-indexes/" target="_blank" rel="noreferrer">恒生指数有限公司</a>；<a href="https://sc.macromicro.me/charts/28212/hk-cahpi" target="_blank" rel="noreferrer">MacroMicro 参考图表</a>。历史数据，非实时行情或买卖信号。</p>
+          <p className="chart-note">背景色带：低于 100 点红色、100–120 点浅红色、150–160 点浅绿色、160 点以上绿色；120–150 点为无色参考区间。100 点代表平价，高于／低于 100 分别代表 A 股相对 H 股溢价／折价。区间仅供观察，非官方交易门槛或买卖信号。数据区间：{displayDate(hsahpRecords[0].date)} — {displayDate(latestHsahp.date)}。数据来源：<a href="https://www.hsi.com.hk/en-hk/indexes/all-indexes/" target="_blank" rel="noreferrer">恒生指数有限公司</a>；<a href="https://sc.macromicro.me/charts/28212/hk-cahpi" target="_blank" rel="noreferrer">MacroMicro 参考图表</a>。历史数据，非实时行情。</p>
         </section>
 
         <section className="data-summary" aria-label="市场数据摘要">
@@ -165,7 +181,7 @@ async function Dashboard() {
             <div className="range-bar" aria-hidden="true"><i style={{ left: `${rangePosition}%` }} /></div>
           </div>
         </section>
-        <footer><span>数据来源：本地 data/hsi_20y_daily.json · data/hsi_indicators.json · data/hsi_breadth.json · data/hsahp.json</span><span>仅供市场分析参考，非实时行情或投资建议。</span></footer>
+        <footer><span>数据来源：本地 data/hsi_20y_daily.json · data/hsi_indicators.json · data/hsi_breadth.json · data/hsi_volatility.json · data/hsahp.json</span><span>仅供市场分析参考，非实时行情或投资建议。</span></footer>
       </main>
     </div>
   );
