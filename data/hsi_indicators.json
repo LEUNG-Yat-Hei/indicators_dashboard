@@ -22,11 +22,11 @@
       "BIAS": "(Close - MA) / MA * 100",
       "MACD": "EMA(12) - EMA(26); signal = EMA(9) of MACD; histogram = MACD - signal; SMA-seeded EMA"
     },
-    "generated_at": "2026-12-30T15:29:14",
-    "count": 4805,
+    "generated_at": "2026-12-29T14:36:39",
+    "count": 4804,
     "date_range": [
       "2007-06-27",
-      "2026-12-30"
+      "2026-12-28"
     ]
   },
   "data": [
@@ -57673,22 +57673,7 @@
       "RSI14": 46.43,
       "RSI30": 43.78,
       "BIAS60": -3.43,
-      "BIAS120": -7.45,
-      "MACD": -182.34,
-      "MACDSignal": -270.1,
-      "MACDHist": 87.76
-    },
-    {
-      "Date": "2026-12-30",
-      "Close": 22739.3,
-      "RSI7": 62.91,
-      "RSI14": 53.24,
-      "RSI30": 47.02,
-      "BIAS60": -1.81,
-      "BIAS120": -5.93,
-      "MACD": -138.43,
-      "MACDSignal": -243.77,
-      "MACDHist": 105.34
+      "BIAS120": -7.45
     }
   ]
 }
