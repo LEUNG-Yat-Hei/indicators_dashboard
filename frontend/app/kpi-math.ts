@@ -21,3 +21,8 @@ export function referencePositions(value: number, min: number, max: number, refe
   const position = (point: number) => Math.max(0, Math.min(100, (point - min) / (max - min) * 100));
   return { value: position(value), reference: position(reference) };
 }
+
+export function previousChange(value: number | null, history: (number | null)[]): number | null {
+  const previous = history.at(-2);
+  return value === null || previous === undefined || previous === null ? null : value - previous;
+}

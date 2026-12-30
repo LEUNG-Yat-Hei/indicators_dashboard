@@ -69,7 +69,27 @@ def download_today():
     history = history[list(PRICE_COLUMNS[1:])].reset_index()
     history["Date"] = history["Date"].dt.strftime("%Y-%m-%d")
     downloaded = json.loads(history.to_json(orient="records"))
-    _validate_records(downloaded, "Downloaded HSI data")
+    incomplete_latest = None
+    downloaded_dates = [row.get("Date") for row in downloaded]
+    try:
+        valid_dates = all(
+            isinstance(day, str) and date.fromisoformat(day).isoformat() == day
+            for day in downloaded_dates
+        ) and len(set(downloaded_dates)) == len(downloaded_dates)
+    except ValueError:
+        valid_dates = False
+    if downloaded and valid_dates:
+        if any(day < latest_date for day in downloaded_dates):
+            raise ValueError("Downloaded HSI data contains a date before the requested start")
+        latest_download = max(downloaded, key=lambda row: row["Date"])
+        if latest_download.get("Close") is None:
+            incomplete_latest = latest_download["Date"]
+            downloaded.remove(latest_download)
+            print(f"WARNING: HSI close is missing on {incomplete_latest}; using the latest complete observation")
+    if downloaded:
+        _validate_records(downloaded, "Downloaded HSI data")
+    elif incomplete_latest is None:
+        raise ValueError("Downloaded HSI data must contain at least one price record")
     if any(row["Date"] < latest_date for row in downloaded):
         raise ValueError("Downloaded HSI data contains a date before the requested start")
 
@@ -78,7 +98,7 @@ def download_today():
     merged = [by_date[day] for day in sorted(by_date)]
     if merged == existing:
         print(f"No HSI price changes since {latest_date}; {output_path} is unchanged")
-        return
+        return incomplete_latest
 
     temp_path = None
     try:
@@ -92,6 +112,7 @@ def download_today():
         if temp_path is not None:
             temp_path.unlink(missing_ok=True)
     print(f"Updated {output_path} through {merged[-1]['Date']} ({len(merged)} records)")
+    return incomplete_latest
 
 
 if __name__ == "__main__":
@@ -99,6 +120,9 @@ if __name__ == "__main__":
     parser.add_argument("--update", action="store_true", help="Update the existing daily JSON instead of downloading full history")
     args = parser.parse_args()
     if args.update:
-        download_today()
+        incomplete_latest = download_today()
+        notice_path = os.environ.get("DASHBOARD_UPDATE_NOTICE")
+        if incomplete_latest and notice_path:
+            Path(notice_path).write_text(json.dumps({"unavailable_date": incomplete_latest}), encoding="utf-8")
     else:
         download_and_save("^HSI", DAILY_FILENAME)

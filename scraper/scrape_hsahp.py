@@ -121,7 +121,7 @@ def warnings(rows: list[dict]) -> list[str]:
     return out
 
 
-def write_outputs(rows: list[dict], outdir: Path) -> None:
+def write_outputs(rows: list[dict], outdir: Path, incomplete_latest: str | None = None) -> None:
     outdir.mkdir(parents=True, exist_ok=True)
     payload = {
         "meta": {
@@ -134,6 +134,7 @@ def write_outputs(rows: list[dict], outdir: Path) -> None:
             "data_as_of": rows[-1]["date"],
             "count": len(rows),
             "date_range": [rows[0]["date"], rows[-1]["date"]],
+            "incomplete_latest_date": incomplete_latest,
         },
         "data": [{"Date": row["date"], "Close": row["hsahp"]} for row in rows],
     }
@@ -176,6 +177,12 @@ def main() -> int:
         print(f"ERROR: {e}", file=sys.stderr)
         return 1
 
+    dated = [p for p in raw if isinstance(p.get("date"), str) and p["date"]]
+    latest = max((p["date"][:10] for p in dated), default=None)
+    latest_points = [p for p in dated if p["date"][:10] == latest]
+    incomplete_latest = (
+        latest if latest_points and all(p.get("close") in (None, "") for p in latest_points) else None
+    )
     rows = organize(raw)
     problems = validate(rows)
     if problems:
@@ -183,7 +190,9 @@ def main() -> int:
         return 1
     for w in warnings(rows):
         print("WARNING:", w, file=sys.stderr)
-    write_outputs(rows, outdir)
+    if incomplete_latest:
+        print(f"WARNING: AH premium close is missing on {incomplete_latest}; using the latest complete observation", file=sys.stderr)
+    write_outputs(rows, outdir, incomplete_latest)
     print("latest:", rows[-1])
     return 0
 

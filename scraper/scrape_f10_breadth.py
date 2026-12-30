@@ -69,13 +69,19 @@ def find_embedded_series(html: str) -> dict[str, list] | None:
             for k in keys:
                 series = data_map[k]
                 by_date[k] = dict(zip(series["dates"], series["values"]))
-            dates = sorted(set.intersection(*(set(by_date[k]) for k in keys)))
+            all_dates = set.union(*(set(by_date[k]) for k in keys))
+            latest = max(all_dates) if all_dates else None
+            incomplete_latest = latest if latest and any(
+                latest not in by_date[k] or by_date[k][latest] in (None, "") for k in keys
+            ) else None
+            dates = sorted(set.intersection(*(set(by_date[k]) for k in keys)) - {incomplete_latest})
             if len(dates) >= 30:
                 return {
                     "dates": dates,
                     "breadth": [[float(by_date[k][d]) for d in dates]
                                 for k in keys[:3]],
                     "close": [float(by_date["close"][d]) for d in dates],
+                    "incomplete_latest_date": incomplete_latest,
                 }
     # Fallback (page structure changed): JSON-ish arrays in <script> blocks.
     # WARNING: positional, so series order is unverified -- check the latest
@@ -290,7 +296,7 @@ def warnings(rows: list[dict]) -> list[str]:
     return out
 
 
-def write_outputs(rows: list[dict], outdir: Path) -> None:
+def write_outputs(rows: list[dict], outdir: Path, incomplete_latest: str | None = None) -> None:
     outdir.mkdir(parents=True, exist_ok=True)
     payload = {
         "meta": {
@@ -301,6 +307,7 @@ def write_outputs(rows: list[dict], outdir: Path) -> None:
             "data_as_of": rows[-1]["date"],
             "count": len(rows),
             "date_range": [rows[0]["date"], rows[-1]["date"]],
+            "incomplete_latest_date": incomplete_latest,
         },
         "data": [
             {"Date": row["date"], "Breadth20": row["breadth20"],
@@ -363,7 +370,10 @@ def main() -> int:
         return 1
     for w in warnings(rows):
         print("WARNING:", w, file=sys.stderr)
-    write_outputs(rows, outdir)
+    incomplete_latest = raw.get("incomplete_latest_date")
+    if incomplete_latest:
+        print(f"WARNING: breadth data is incomplete on {incomplete_latest}; using the latest complete observation", file=sys.stderr)
+    write_outputs(rows, outdir, incomplete_latest)
     print("latest:", rows[-1])
     return 0
 

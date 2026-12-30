@@ -1,11 +1,19 @@
 """
-Calculate RSI(7/14/30) and BIAS(60/120) from daily HSI JSON prices.
+Calculate RSI(7/14/30), BIAS(60/120) and MACD(12, 26, 9) from daily HSI JSON prices.
 
 BIAS formula:
     BIAS(n) = (Close - MA(n)) / MA(n) × 100
 
+MACD, per the standard EMA definition:
+    MACD line = EMA(close, 12) - EMA(close, 26)
+    signal    = EMA(MACD line, 9)
+    histogram = MACD line - signal
+Each EMA is seeded with a simple moving average of the first `period`
+observations, then EMA_t = value_t * k + EMA_(t-1) * (1 - k),
+where k = 2 / (period + 1).
+
 Usage:
-    python scraper/hsi_rsi.py
+    python scraper/hsi_rsi_bias.py
 """
 
 import json
@@ -21,6 +29,20 @@ INPUT_JSON = DATA_DIR / "hsi_20y_daily.json"
 OUTPUT_JSON = DATA_DIR / "hsi_indicators.json"
 RSI_PERIODS = [7, 14, 30]
 BIAS_PERIODS = [60, 120]
+MACD_FAST = 12
+MACD_SLOW = 26
+MACD_SIGNAL = 9
+MACD_METHOD = "EMA(12) - EMA(26); signal = EMA(9) of MACD; histogram = MACD - signal; SMA-seeded EMA"
+INDICATORS = {
+    "RSI": RSI_PERIODS,
+    "BIAS": BIAS_PERIODS,
+    "MACD": {"fast": MACD_FAST, "slow": MACD_SLOW, "signal": MACD_SIGNAL},
+}
+METHODS = {
+    "RSI": "Wilder",
+    "BIAS": "(Close - MA) / MA * 100",
+    "MACD": MACD_METHOD,
+}
 SYMBOL = "^HSI"
 
 
@@ -49,6 +71,36 @@ def bias(close: pd.Series, period: int) -> pd.Series:
     """BIAS = (Close - MA) / MA × 100"""
     ma = close.rolling(window=period, min_periods=period).mean()
     return (close - ma) / ma * 100
+
+
+def ema(series: pd.Series, period: int) -> pd.Series:
+    """SMA-seeded EMA. Leading gaps stay empty; a later gap is rejected."""
+    if period < 1:
+        raise ValueError("EMA period must be positive")
+    values = series.to_numpy(dtype=float, copy=False)
+    out = np.full(len(values), np.nan)
+    finite = np.flatnonzero(np.isfinite(values))
+    if finite.size < period:
+        return pd.Series(out, index=series.index)
+    start = int(finite[0])
+    if finite.size != len(values) - start:
+        raise ValueError("EMA input has a gap after its first finite value")
+    seed_at = start + period - 1
+    out[seed_at] = values[start:seed_at + 1].mean()
+    k = 2.0 / (period + 1)
+    one_minus_k = 1.0 - k
+    for i in range(seed_at + 1, len(values)):
+        out[i] = values[i] * k + out[i - 1] * one_minus_k
+    return pd.Series(out, index=series.index)
+
+
+def macd(close: pd.Series, fast: int = MACD_FAST, slow: int = MACD_SLOW, signal: int = MACD_SIGNAL):
+    """Return the MACD line, signal line and histogram."""
+    if fast >= slow:
+        raise ValueError("MACD fast period must be shorter than the slow period")
+    line = ema(close, fast) - ema(close, slow)
+    signal_line = ema(line, signal)
+    return line, signal_line, line - signal_line
 
 
 def load_prices(path: Path) -> pd.DataFrame:
@@ -91,25 +143,32 @@ def main():
     for p in BIAS_PERIODS:
         df[f"BIAS{p}"] = bias(df["Close"], p).round(2)
 
+    macd_line, macd_signal, macd_hist = macd(df["Close"])
+    df["MACD"] = macd_line.round(2)
+    df["MACDSignal"] = macd_signal.round(2)
+    df["MACDHist"] = macd_hist.round(2)
+
     df["Close"] = df["Close"].round(2)
 
-    # Keep rows where the longest indicator (BIAS120) is available
+    # BIAS120 is the slowest series. MACD's histogram is already defined by then.
     cols = ["Date", "Close"] + [f"RSI{p}" for p in RSI_PERIODS] + [f"BIAS{p}" for p in BIAS_PERIODS]
-    out = df[cols].dropna(subset=[f"BIAS{max(BIAS_PERIODS)}"]).copy()
+    cols += ["MACD", "MACDSignal", "MACDHist"]
+    out = df[cols].dropna(subset=[f"BIAS{max(BIAS_PERIODS)}", "MACD", "MACDSignal", "MACDHist"]).copy()
     out["Date"] = out["Date"].dt.strftime("%Y-%m-%d")
     records = out.to_dict(orient="records")
+    for row in records:
+        for key, value in row.items():
+            if key == "Date":
+                continue
+            number = float(value)
+            # pandas round can leave a negative zero, which would display as -0.00
+            row[key] = 0.0 if number == 0.0 else number
 
     payload = {
         "meta": {
             "symbol": SYMBOL,
-            "indicators": {
-                "RSI": RSI_PERIODS,
-                "BIAS": BIAS_PERIODS,
-            },
-            "methods": {
-                "RSI": "Wilder",
-                "BIAS": "(Close - MA) / MA * 100",
-            },
+            "indicators": INDICATORS,
+            "methods": METHODS,
             "generated_at": datetime.now().isoformat(timespec="seconds"),
             "count": len(records),
             "date_range": [records[0]["Date"], records[-1]["Date"]],

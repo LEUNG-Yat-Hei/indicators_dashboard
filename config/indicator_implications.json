@@ -1,0 +1,453 @@
+{
+  "study": {
+    "index": "HSI",
+    "windowYears": 10,
+    "dataThrough": "2026-12-18",
+    "declusterTradingDays": 20,
+    "eventDefinition": "首次进入，相隔少于 20 个交易日的重复触发只计首次",
+    "source": "Updated indicator summary.docx 成功率表"
+  },
+  "families": [
+    {
+      "id": "rsi",
+      "heading": "RSI 相对强弱指数",
+      "definition": "RSI（0–100）看涨跌强弱：≥70 过热，≤30 超卖。"
+    },
+    {
+      "id": "bias",
+      "heading": "BIAS 乖离率",
+      "definition": "BIAS 看价格偏离均线多少：负得越多，越偏离长线趋势。"
+    }
+  ],
+  "groups": [
+    {
+      "id": "rsi7",
+      "family": "rsi",
+      "field": "rsi7",
+      "heading": "RSI(7) — 短线动量"
+    },
+    {
+      "id": "rsi14",
+      "family": "rsi",
+      "field": "rsi14",
+      "heading": "RSI(14) — 中线动量（最常用）"
+    },
+    {
+      "id": "rsi30",
+      "family": "rsi",
+      "field": "rsi30",
+      "heading": "RSI(30) — 长线动量（关键位置）"
+    },
+    {
+      "id": "bias60",
+      "family": "bias",
+      "field": "bias60",
+      "heading": "BIAS(60) — 价格相对 60 日平均线"
+    },
+    {
+      "id": "bias120",
+      "family": "bias",
+      "field": "bias120",
+      "heading": "BIAS(120) — 价格相对 120 日平均线"
+    }
+  ],
+  "signals": [
+    {
+      "id": "rsi7-le-20",
+      "group": "rsi7",
+      "threshold": 20,
+      "direction": "oversold",
+      "events": 25,
+      "zoneName": "超卖区",
+      "headlineHorizon": 20,
+      "note": null,
+      "success": {
+        "5": 68,
+        "10": 68,
+        "20": 64,
+        "40": 56,
+        "60": 48
+      },
+      "timing": [
+        {
+          "movePercent": 3,
+          "averageDays": 9.9,
+          "hitRate": 80
+        },
+        {
+          "movePercent": 5,
+          "averageDays": 10.6,
+          "hitRate": 56
+        }
+      ],
+      "bullet": "首次跌至 20 或以下（N=25）：20 日上升比例 64%，60 日 48%。数字取自 Updated indicator summary.docx 成功率表。",
+      "primary": true,
+      "featured": false
+    },
+    {
+      "id": "rsi7-le-30",
+      "group": "rsi7",
+      "threshold": 30,
+      "direction": "oversold",
+      "events": 49,
+      "zoneName": "超卖区",
+      "headlineHorizon": 20,
+      "note": null,
+      "success": {
+        "5": 55.1,
+        "10": 55.1,
+        "20": 44.9,
+        "40": 51,
+        "60": 42.9
+      },
+      "timing": [],
+      "bullet": "首次跌至 30 或以下（N=49）：20 日上升比例 44.9%，60 日 42.9%。数字取自 Updated indicator summary.docx 成功率表。",
+      "primary": true,
+      "featured": false
+    },
+    {
+      "id": "rsi7-ge-70",
+      "group": "rsi7",
+      "threshold": 70,
+      "direction": "overbought",
+      "events": 53,
+      "zoneName": "超买区",
+      "headlineHorizon": 20,
+      "note": null,
+      "success": {
+        "5": 47.2,
+        "10": 56.6,
+        "20": 43.4,
+        "40": 41.5,
+        "60": 43.4
+      },
+      "timing": [],
+      "bullet": "首次升至 70 或以上（N=53）：20 日下跌比例 43.4%，60 日 43.4%。数字取自 Updated indicator summary.docx 成功率表。",
+      "primary": true,
+      "featured": false
+    },
+    {
+      "id": "rsi7-ge-80",
+      "group": "rsi7",
+      "threshold": 80,
+      "direction": "overbought",
+      "events": 24,
+      "zoneName": "超买区",
+      "headlineHorizon": 20,
+      "note": null,
+      "success": {
+        "5": 41.7,
+        "10": 41.7,
+        "20": 45.8,
+        "40": 29.2,
+        "60": 41.7
+      },
+      "timing": [],
+      "bullet": "首次升至 80 或以上（N=24）：20 日下跌比例 45.8%，60 日 41.7%。数字取自 Updated indicator summary.docx 成功率表。",
+      "primary": true,
+      "featured": false
+    },
+    {
+      "id": "rsi14-le-30",
+      "group": "rsi14",
+      "threshold": 30,
+      "direction": "oversold",
+      "events": 19,
+      "zoneName": "超卖区",
+      "headlineHorizon": 20,
+      "note": null,
+      "success": {
+        "5": 52.6,
+        "10": 73.7,
+        "20": 68.4,
+        "40": 57.9,
+        "60": 47.4
+      },
+      "timing": [
+        {
+          "movePercent": 3,
+          "averageDays": 11.3,
+          "hitRate": 79
+        }
+      ],
+      "bullet": "首次跌至 30 或以下（N=19）：20 日上升比例 68.4%，60 日 47.4%。数字取自 Updated indicator summary.docx 成功率表。",
+      "primary": true,
+      "featured": true
+    },
+    {
+      "id": "rsi14-le-20",
+      "group": "rsi14",
+      "threshold": 20,
+      "direction": "oversold",
+      "events": 3,
+      "zoneName": "超卖区",
+      "headlineHorizon": 20,
+      "note": null,
+      "success": {
+        "5": 100,
+        "10": 100,
+        "20": 100,
+        "40": 100,
+        "60": 100
+      },
+      "timing": [],
+      "bullet": "首次跌至 20 或以下（N=3）：20 日上升比例 100%，60 日 100%。数字取自 Updated indicator summary.docx 成功率表。",
+      "primary": false,
+      "featured": false
+    },
+    {
+      "id": "rsi14-ge-70",
+      "group": "rsi14",
+      "threshold": 70,
+      "direction": "overbought",
+      "events": 22,
+      "zoneName": "超买区",
+      "headlineHorizon": 20,
+      "note": null,
+      "success": {
+        "5": 50,
+        "10": 45.5,
+        "20": 54.5,
+        "40": 40.9,
+        "60": 50
+      },
+      "timing": [],
+      "bullet": "首次升至 70 或以上（N=22）：20 日下跌比例 54.5%，60 日 50%。数字取自 Updated indicator summary.docx 成功率表。",
+      "primary": true,
+      "featured": false
+    },
+    {
+      "id": "rsi14-ge-80",
+      "group": "rsi14",
+      "threshold": 80,
+      "direction": "overbought",
+      "events": 6,
+      "zoneName": "超买区",
+      "headlineHorizon": 20,
+      "note": null,
+      "success": {
+        "5": 33.3,
+        "10": 50,
+        "20": 50,
+        "40": 66.7,
+        "60": 66.7
+      },
+      "timing": [],
+      "bullet": "首次升至 80 或以上（N=6）：20 日下跌比例 50%，60 日 66.7%。数字取自 Updated indicator summary.docx 成功率表。",
+      "primary": false,
+      "featured": false
+    },
+    {
+      "id": "rsi30-le-35",
+      "group": "rsi30",
+      "threshold": 35,
+      "direction": "oversold",
+      "events": 7,
+      "zoneName": "超卖区",
+      "headlineHorizon": 20,
+      "note": null,
+      "success": {
+        "5": 57.1,
+        "10": 71.4,
+        "20": 57.1,
+        "40": 42.9,
+        "60": 100
+      },
+      "timing": [],
+      "bullet": "首次跌至 35 或以下（N=7）：20 日上升比例 57.1%，60 日 100%。数字取自 Updated indicator summary.docx 成功率表。",
+      "primary": true,
+      "featured": false
+    },
+    {
+      "id": "rsi30-le-30",
+      "group": "rsi30",
+      "threshold": 30,
+      "direction": "oversold",
+      "events": 3,
+      "zoneName": "超卖区",
+      "headlineHorizon": 20,
+      "note": null,
+      "success": {
+        "5": 66.7,
+        "10": 100,
+        "20": 100,
+        "40": 100,
+        "60": 100
+      },
+      "timing": [],
+      "bullet": "首次跌至 30 或以下（N=3）：20 日上升比例 100%，60 日 100%。数字取自 Updated indicator summary.docx 成功率表。",
+      "primary": false,
+      "featured": false
+    },
+    {
+      "id": "rsi30-ge-72",
+      "group": "rsi30",
+      "threshold": 72,
+      "direction": "overbought",
+      "events": 3,
+      "zoneName": "超买区",
+      "headlineHorizon": 20,
+      "note": null,
+      "success": {
+        "5": 33.3,
+        "10": 66.7,
+        "20": 33.3,
+        "40": 100,
+        "60": 100
+      },
+      "timing": [],
+      "bullet": "首次升至 72 或以上（N=3）：20 日下跌比例 33.3%，60 日 100%。数字取自 Updated indicator summary.docx 成功率表。",
+      "primary": false,
+      "featured": false
+    },
+    {
+      "id": "rsi30-ge-70",
+      "group": "rsi30",
+      "threshold": 70,
+      "direction": "overbought",
+      "events": 4,
+      "zoneName": "超买区",
+      "headlineHorizon": 20,
+      "note": null,
+      "success": {
+        "5": 0,
+        "10": 50,
+        "20": 25,
+        "40": 50,
+        "60": 50
+      },
+      "timing": [],
+      "bullet": "首次升至 70 或以上（N=4）：20 日下跌比例 25%，60 日 50%。数字取自 Updated indicator summary.docx 成功率表。",
+      "primary": false,
+      "featured": false
+    },
+    {
+      "id": "bias60-le-10-5",
+      "group": "bias60",
+      "threshold": -10.5,
+      "direction": "oversold",
+      "events": 7,
+      "zoneName": "超卖区",
+      "headlineHorizon": 20,
+      "note": null,
+      "success": {
+        "5": 57.1,
+        "10": 57.1,
+        "20": 71.4,
+        "40": 42.9,
+        "60": 100
+      },
+      "timing": [],
+      "bullet": "首次跌至 −10.5% 或以下（N=7）：20 日上升比例 71.4%，60 日 100%。数字取自 Updated indicator summary.docx 成功率表。",
+      "primary": true,
+      "featured": false
+    },
+    {
+      "id": "bias60-le-14",
+      "group": "bias60",
+      "threshold": -14,
+      "direction": "oversold",
+      "events": 3,
+      "zoneName": "超卖区",
+      "headlineHorizon": 20,
+      "note": null,
+      "success": {
+        "5": 33.3,
+        "10": 66.7,
+        "20": 66.7,
+        "40": 100,
+        "60": 100
+      },
+      "timing": [],
+      "bullet": "首次跌至 −14% 或以下（N=3）：20 日上升比例 66.7%，60 日 100%。数字取自 Updated indicator summary.docx 成功率表。",
+      "primary": false,
+      "featured": false
+    },
+    {
+      "id": "bias60-ge-15",
+      "group": "bias60",
+      "threshold": 15,
+      "direction": "overbought",
+      "events": 3,
+      "zoneName": "超买区",
+      "headlineHorizon": 20,
+      "note": null,
+      "success": {
+        "5": 66.7,
+        "10": 66.7,
+        "20": 0,
+        "40": 66.7,
+        "60": 66.7
+      },
+      "timing": [],
+      "bullet": "首次升至 +15% 或以上（N=3）：20 日下跌比例 0%，60 日 66.7%。数字取自 Updated indicator summary.docx 成功率表。",
+      "primary": false,
+      "featured": false
+    },
+    {
+      "id": "bias120-le-12",
+      "group": "bias120",
+      "threshold": -12,
+      "direction": "oversold",
+      "events": 9,
+      "zoneName": "超卖区",
+      "headlineHorizon": 20,
+      "note": null,
+      "success": {
+        "5": 66.7,
+        "10": 55.6,
+        "20": 88.9,
+        "40": 66.7,
+        "60": 88.9
+      },
+      "timing": [],
+      "bullet": "首次跌至 −12% 或以下（N=9）：20 日上升比例 88.9%，60 日 88.9%。数字取自 Updated indicator summary.docx 成功率表。",
+      "primary": true,
+      "featured": true
+    },
+    {
+      "id": "bias120-le-15-5",
+      "group": "bias120",
+      "threshold": -15.5,
+      "direction": "oversold",
+      "events": 4,
+      "zoneName": "超卖区",
+      "headlineHorizon": 20,
+      "note": null,
+      "success": {
+        "5": 100,
+        "10": 75,
+        "20": 75,
+        "40": 100,
+        "60": 100
+      },
+      "timing": [],
+      "bullet": "首次跌至 −15.5% 或以下（N=4）：20 日上升比例 75%，60 日 100%。数字取自 Updated indicator summary.docx 成功率表。",
+      "primary": false,
+      "featured": false
+    },
+    {
+      "id": "bias120-ge-12",
+      "group": "bias120",
+      "threshold": 12,
+      "direction": "overbought",
+      "events": 8,
+      "zoneName": "超买区",
+      "headlineHorizon": 20,
+      "note": null,
+      "success": {
+        "5": 12.5,
+        "10": 37.5,
+        "20": 50,
+        "40": 87.5,
+        "60": 75
+      },
+      "timing": [],
+      "bullet": "首次升至 +12% 或以上（N=8）：20 日下跌比例 50%，60 日 75%。数字取自 Updated indicator summary.docx 成功率表。",
+      "primary": true,
+      "featured": false
+    }
+  ],
+  "footnote": "成功率：以首次触发当日收盘为基准，统计其后 5／10／20／40／60 个交易日收盘向预期方向变动的比例。超卖看收盘高于触发日，超买看收盘低于触发日。20 个交易日内的重复触发只计首次。N<10 只作参考；表内只列研究中 N≥7 的信号，更小样本不列入，避免个例被看成规律。成功率不是盈利概率，未计交易成本，也不保证未来表现。",
+  "summary": "关键位置的价值主要在超卖一端。超买一端更宜作不宜追高的警示，而不是卖出信号。"
+}

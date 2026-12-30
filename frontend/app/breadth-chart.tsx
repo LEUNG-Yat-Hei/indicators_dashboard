@@ -5,18 +5,22 @@ import type { ChartOptions } from "@highcharts/react/Stock";
 import { LineSeries } from "@highcharts/react/series/Line";
 import { Accessibility } from "@highcharts/react/modules/Accessibility";
 import type { Chart } from "highcharts";
-import { useEffect, useState } from "react";
-import { seriesColors, thresholdBandColors, thresholdColors } from "./series-colors";
-import { formatVisibleRange, oneMonthBefore } from "./chart-range";
+import { useState } from "react";
+import { seriesColors } from "./series-colors";
+import { paintZoneLabels } from "./chart-labels";
+import { zonePlotBands, zonePlotLines } from "./zones";
+import VisibleRange from "./visible-range";
 
 type BreadthChartProps = {
   data: [number, number | null, number | null, number | null][];
+  prices: [number, number][];
 };
 
 const breadthSeries = [
   { id: "breadth20", label: "20 日 WMA", color: seriesColors.breadth20, dash: "solid" },
   { id: "breadth50", label: "50 日 WMA", color: seriesColors.breadth50, dash: "dashed" },
   { id: "breadth200", label: "200 日 WMA", color: seriesColors.breadth200, dash: "dotted" },
+  { id: "hsiPrice", label: "恒生指数", color: seriesColors.breadthPrice, dash: "solid" },
 ] as const;
 
 function separateEndLabels(chart: Chart) {
@@ -28,7 +32,7 @@ function separateEndLabels(chart: Chart) {
     .filter((label) => label !== null)
     .sort((a, b) => a.y - b.y);
 
-  // Keep the three endpoint labels readable when the series converge.
+  // Keep endpoint labels readable when the series converge.
   for (let i = 0; i < labels.length; i++) {
     labels[i].y = Math.max(0, labels[i].y, i > 0 ? labels[i - 1].y + labels[i - 1].height + 2 : 0);
   }
@@ -41,10 +45,11 @@ function separateEndLabels(chart: Chart) {
 const options: ChartOptions = {
   chart: {
     animation: false,
+    alignTicks: false,
     backgroundColor: "transparent",
     zooming: { type: "x" },
-    events: { render() { separateEndLabels(this); } },
-    style: { fontFamily: 'Arial, "PingFang SC", "Microsoft YaHei", sans-serif' },
+    events: { render() { separateEndLabels(this); paintZoneLabels(this); } },
+    style: { fontFamily: 'Arial, "PingFang SC", "Microsoft YaHei", sans-serif', fontSize: "18px" },
   },
   title: { text: undefined },
   time: { timezone: "UTC" },
@@ -69,29 +74,27 @@ const options: ChartOptions = {
     dateTimeLabelFormats: { day: "%m.%d", month: "%Y.%m", year: "%Y" },
     labels: { rotation: 0, style: { color: "#000000" } },
   },
-  yAxis: {
-    min: 0,
-    max: 100,
-    tickPositions: [0, 20, 30, 50, 70, 80, 100],
-    showLastLabel: true,
-    title: { text: "比例（%）" },
-    labels: { format: "{value}%", style: { color: "#000000" } },
-    gridLineColor: "#e2e4e8",
-    opposite: false,
-    plotBands: [
-      { from: 0, to: 20, color: thresholdBandColors.red },
-      { from: 20, to: 30, color: thresholdBandColors.redLight },
-      { from: 70, to: 80, color: thresholdBandColors.greenLight },
-      { from: 80, to: 100, color: thresholdBandColors.green },
-    ],
-    plotLines: [
-      { value: 20, color: thresholdColors.red, width: 1.5, zIndex: 2 },
-      { value: 30, color: thresholdColors.redLight, width: 1.5, dashStyle: "Dash", zIndex: 2 },
-      { value: 50, color: "#012551", width: 1.5, zIndex: 2 },
-      { value: 70, color: thresholdColors.greenLight, width: 1.5, dashStyle: "Dash", zIndex: 2 },
-      { value: 80, color: thresholdColors.green, width: 1.5, zIndex: 2 },
-    ],
-  },
+  yAxis: [
+    {
+      min: 0,
+      max: 100,
+      tickPositions: [0, 30, 40, 50, 85, 100],
+      showLastLabel: true,
+      title: { text: "比例（%）" },
+      labels: { format: "{value}%", style: { color: "#000000" } },
+      gridLineColor: "#e2e4e8",
+      opposite: false,
+      plotBands: zonePlotBands("breadth"),
+      plotLines: zonePlotLines("breadth"),
+    },
+    {
+      title: { text: "恒指（点）", style: { color: seriesColors.breadthPrice } },
+      labels: { format: "{value:,.0f}", style: { color: seriesColors.breadthPrice } },
+      opposite: true,
+      gridLineWidth: 0,
+      showLastLabel: true,
+    },
+  ],
   legend: { enabled: false },
   tooltip: {
     shared: true,
@@ -99,9 +102,12 @@ const options: ChartOptions = {
     animation: false,
     formatter() {
       const points = this.points ?? [this];
-      return `<b>${Highcharts.dateFormat("%Y.%m.%d", this.x)}</b><br/>${points.flatMap((point) =>
-        typeof point.y === "number" ? [`<span style="color:${point.series.color}">●</span> ${point.series.name}: <b>${Highcharts.numberFormat(point.y, 2)}%</b>`] : [],
-      ).join("<br/>")}`;
+      return `<b>${Highcharts.dateFormat("%Y-%m-%d", this.x)}</b><br/>${points.flatMap((point) => {
+        if (typeof point.y !== "number") return [];
+        const price = point.series.options.id === "hsiPrice";
+        const value = price ? `${Highcharts.numberFormat(point.y, 2)} 点` : `${Highcharts.numberFormat(point.y, 2)}%`;
+        return [`<span style="color:${point.series.color}">●</span> ${point.series.name}: <b>${value}</b>`];
+      }).join("<br/>")}`;
     },
   },
   plotOptions: {
@@ -112,51 +118,32 @@ const options: ChartOptions = {
         align: "right",
         x: -5,
         allowOverlap: true,
-        style: { fontSize: "11px", textOutline: "2px white" },
+        style: { fontSize: "13px", textOutline: "2px white" },
         formatter() {
+          const points = this.series.points;
+          if (!points) return undefined;
           const { min, max } = this.series.xAxis.getExtremes();
-          const last = this.series.points.filter((point) => point.x >= min && point.x <= max && typeof point.y === "number").at(-1);
-          return this === last && typeof this.y === "number" ? `${this.series.name.split(" ")[0]}日 ${Highcharts.numberFormat(this.y, 2)}%` : undefined;
+          const last = points.filter((point) => point.x >= min && point.x <= max && typeof point.y === "number").at(-1);
+          if (this !== last || typeof this.y !== "number") return undefined;
+          return this.series.options.id === "hsiPrice"
+            ? `恒指 ${Highcharts.numberFormat(this.y, 2)}`
+            : `${this.series.name.split(" ")[0]}日 ${Highcharts.numberFormat(this.y, 2)}%`;
         },
       },
     },
   },
 };
 
-function isFullRange(chart: Chart) {
-  const { min, max, dataMin, dataMax } = chart.xAxis[0].getExtremes();
-  return min <= dataMin && max >= dataMax;
-}
-
-function BreadthRange({ chart, latestDate }: { chart: Chart; latestDate: number }) {
-  const [range, setRange] = useState(() => formatVisibleRange(chart));
-  const [fullRange, setFullRange] = useState(() => isFullRange(chart));
-  useEffect(() => {
-    const removeListener = Highcharts.addEvent(chart.xAxis[0], "afterSetExtremes", () => {
-      setRange(formatVisibleRange(chart));
-      setFullRange(isFullRange(chart));
-    });
-    return () => { removeListener(); };
-  }, [chart]);
-  return (
-    <div className="breadth-range">
-      <span>当前显示 <strong>{range}</strong>（最新指标为数据截止日数值）</span>
-      <button type="button" onClick={() => chart.xAxis[0].setExtremes(oneMonthBefore(latestDate), latestDate)}>显示最近1个月</button>
-      <button type="button" aria-pressed={fullRange} onClick={() => chart.zoomOut()}>显示全部宽度数据</button>
-    </div>
-  );
-}
-
-export default function BreadthChart({ data }: BreadthChartProps) {
+export default function BreadthChart({ data, prices }: BreadthChartProps) {
   const [chart, setChart] = useState<Chart | null>(null);
-  const [visible, setVisible] = useState({ breadth20: true, breadth50: true, breadth200: true });
+  const [visible, setVisible] = useState({ breadth20: true, breadth50: true, breadth200: true, hsiPrice: true });
 
   return (
     <>
-    {chart && <BreadthRange chart={chart} latestDate={data[data.length - 1][0]} />}
+    {chart && <VisibleRange chart={chart} />}
     <div className="breadth-chart-controls">
-      <span>显示 WMA：</span>
-      <div className="breadth-legend" role="group" aria-label="选择要显示的加权移动平均线">
+      <span>显示：</span>
+      <div className="breadth-legend" role="group" aria-label="选择要显示的宽度线与恒指价格">
         {breadthSeries.map(({ id, label, color, dash }) => (
           <label key={id}>
             <input
@@ -183,13 +170,14 @@ export default function BreadthChart({ data }: BreadthChartProps) {
       {!chart && <div className="chart-loading-message" role="status">正在加载市场宽度图表…</div>}
       <StockChart options={options} callback={setChart} containerProps={{ className: `breadth-chart${chart ? "" : " stock-chart-loading"}` }}>
         <Accessibility
-          description="恒指成份股收盘价高于 20、50 及 200 日加权移动平均线的比例，按日期显示。背景色带标示 0–20% 红色、20–30% 浅红色、70–80% 浅绿色及 80–100% 绿色区间。"
+          description="恒指成份股收盘价高于 20、50 及 200 日加权移动平均线的比例，按日期显示。橙色线为恒指收盘价，使用右侧独立刻度，便于与蓝色宽度线区分。只为警戒区间着色：30% 以下为超卖，85% 以上为超买。并非买卖信号。末端数字仅在宽度进入警戒区间时改色。"
           point={{ dateFormat: "%Y年%m月%d日", valueDecimals: 2, valueSuffix: "%" }}
           series={{ pointDescriptionEnabledThreshold: 500 }}
         />
         <LineSeries name="20 日 WMA" data={data.map(([date, value]) => [date, value])} color={seriesColors.breadth20} options={{ id: "breadth20", lineWidth: 2, dataLabels: { y: -12, style: { color: seriesColors.breadth20 } } }} />
         <LineSeries name="50 日 WMA" data={data.map(([date, , value]) => [date, value])} color={seriesColors.breadth50} options={{ id: "breadth50", lineWidth: 2, dashStyle: "ShortDash", dataLabels: { y: 0, style: { color: seriesColors.breadth50 } } }} />
         <LineSeries name="200 日 WMA" data={data.map(([date, , , value]) => [date, value])} color={seriesColors.breadth200} options={{ id: "breadth200", lineWidth: 2, dashStyle: "ShortDot", dataLabels: { y: 12, style: { color: seriesColors.breadth200 } } }} />
+        <LineSeries name="恒生指数" data={prices} color={seriesColors.breadthPrice} options={{ id: "hsiPrice", yAxis: 1, lineWidth: 2.25, zIndex: 3, dataLabels: { y: -14, style: { color: seriesColors.breadthPrice } }, tooltip: { valueSuffix: " 点" }, accessibility: { point: { valueSuffix: " 点" } } }} />
       </StockChart>
     </div>
     </>

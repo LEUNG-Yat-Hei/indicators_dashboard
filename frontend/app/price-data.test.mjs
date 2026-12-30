@@ -5,12 +5,16 @@ import { parseDailyData, parseIndicatorData, validateIndicatorPrices } from "./p
 import { parseVolatilityData } from "./volatility-data.ts";
 
 const daily = { Date: "2026-12-29", Open: 100, High: 110, Low: 90, Close: 105, Volume: 0 };
-const indicator = { Date: daily.Date, Close: 105, RSI7: 55, RSI14: 50, RSI30: 45, BIAS60: -1.5, BIAS120: 2.5 };
+const indicator = {
+  Date: daily.Date, Close: 105, RSI7: 55, RSI14: 50, RSI30: 45, BIAS60: -1.5, BIAS120: 2.5,
+  MACD: 12.5, MACDSignal: 8.25, MACDHist: 4.25,
+};
+const macdMethod = "EMA(12) - EMA(26); signal = EMA(9) of MACD; histogram = MACD - signal; SMA-seeded EMA";
 const indicators = {
   meta: {
     symbol: "^HSI", count: 1, date_range: [daily.Date, daily.Date],
-    indicators: { RSI: [7, 14, 30], BIAS: [60, 120] },
-    methods: { RSI: "Wilder", BIAS: "(Close - MA) / MA * 100" },
+    indicators: { RSI: [7, 14, 30], BIAS: [60, 120], MACD: { fast: 12, slow: 26, signal: 9 } },
+    methods: { RSI: "Wilder", BIAS: "(Close - MA) / MA * 100", MACD: macdMethod },
   },
   data: [indicator],
 };
@@ -33,16 +37,20 @@ test("rejects malformed, duplicate or invalid daily records", () => {
 test("parses the indicator JSON and validates its metadata", () => {
   assert.deepEqual(parseIndicatorData(indicators), [{
     date: daily.Date, close: 105, rsi7: 55, rsi14: 50, rsi30: 45, bias60: -1.5, bias120: 2.5,
+    macd: 12.5, macdSignal: 8.25, macdHist: 4.25,
   }]);
   for (const invalid of [
     { ...indicators, data: [] },
     { ...indicators, data: [{ ...indicator, RSI7: 101 }] },
     { ...indicators, data: [{ ...indicator, BIAS60: null }] },
+    { ...indicators, data: [{ ...indicator, MACDHist: null }] },
     { ...indicators, meta: { ...indicators.meta, count: 2 } },
     { ...indicators, meta: { ...indicators.meta, date_range: ["2026-12-28", daily.Date] } },
-    { ...indicators, meta: { ...indicators.meta, indicators: { RSI: [7, 14], BIAS: [60, 120] } } },
-    { ...indicators, meta: { ...indicators.meta, indicators: { RSI: ["7", 14, 30], BIAS: [60, 120] } } },
+    { ...indicators, meta: { ...indicators.meta, indicators: { RSI: [7, 14], BIAS: [60, 120], MACD: indicators.meta.indicators.MACD } } },
+    { ...indicators, meta: { ...indicators.meta, indicators: { RSI: ["7", 14, 30], BIAS: [60, 120], MACD: indicators.meta.indicators.MACD } } },
+    { ...indicators, meta: { ...indicators.meta, indicators: { ...indicators.meta.indicators, MACD: { fast: 12, slow: 26, signal: 8 } } } },
     { ...indicators, meta: { ...indicators.meta, methods: { ...indicators.meta.methods, RSI: "other" } } },
+    { ...indicators, meta: { ...indicators.meta, methods: { ...indicators.meta.methods, MACD: "other" } } },
   ]) {
     assert.throws(() => parseIndicatorData(invalid));
   }

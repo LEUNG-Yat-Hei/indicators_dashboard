@@ -6,15 +6,18 @@ from datetime import date, datetime
 from pathlib import Path
 from zoneinfo import ZoneInfo
 
+from agent.session_calendar import preceding_sessions, session_quality
+from scraper.hsi_rsi_bias import INDICATORS, METHODS
+
 
 DATA_DIR = Path(__file__).resolve().parent.parent / "data"
 
 SOURCES = {
     "technical": {
         "filename": "hsi_indicators.json",
-        "fields": ("RSI7", "RSI14", "RSI30", "BIAS60", "BIAS120"),
-        "definition": "Wilder RSI (7, 14, 30 periods); BIAS (60, 120 periods) = (close - simple moving average) / simple moving average × 100.",
-        "units": "RSI: index points; BIAS: percent; BIAS changes: percentage points",
+        "fields": ("RSI7", "RSI14", "RSI30", "BIAS60", "BIAS120", "MACD", "MACDSignal", "MACDHist"),
+        "definition": "Wilder RSI (7, 14, 30 periods); BIAS (60, 120 periods) = (close - simple moving average) / simple moving average × 100. MACD line = 12-period EMA of the close minus the 26-period EMA; signal = 9-period EMA of the MACD line; histogram = MACD line minus signal. Each EMA is seeded with a simple moving average and then uses multiplier 2 / (period + 1).",
+        "units": "RSI: index points; BIAS: percent; BIAS changes: percentage points; MACD, signal and histogram: index points",
     },
     "breadth": {
         "filename": "hsi_breadth.json",
@@ -98,7 +101,7 @@ def _source_values(row, source, fields):
     return result
 
 
-def build_market_context(data_dir=DATA_DIR, sessions=5):
+def build_market_context(data_dir=DATA_DIR, sessions=5, *, now=None):
     """Return a JSON-ready context ending at the latest HSI trading date."""
     if isinstance(sessions, bool) or not isinstance(sessions, int) or sessions < 1:
         raise ValueError("sessions must be a positive integer")
@@ -112,9 +115,23 @@ def build_market_context(data_dir=DATA_DIR, sessions=5):
                 raise ValueError(f"HSI prices: invalid {field} on {row['Date']}")
         _number(row, "Volume", "HSI prices", minimum=0)
 
+    generated_at = datetime.now(ZoneInfo("Asia/Hong_Kong")) if now is None else now
+    quality = session_quality(prices, now=generated_at)
+    calendar = quality.pop("calendar")
     selected = prices[-sessions:]
     first_date, as_of = selected[0]["Date"], selected[-1]["Date"]
     prices_by_date = {row["Date"]: row for row in prices}
+    last_completed = quality["last_completed_session"]
+    window_end = min(as_of, last_completed)
+    if first_date <= window_end:
+        window_sessions = calendar.sessions_in_range(first_date, window_end)
+        missing_sessions = [
+            day.strftime("%Y-%m-%d") for day in window_sessions
+            if day.strftime("%Y-%m-%d") not in prices_by_date
+        ]
+    else:
+        missing_sessions = []
+    missing_sessions = sorted(set(missing_sessions) | set(quality["missing_sessions"]))
     previous_by_date = {row["Date"]: prices[index - 1] if index else None for index, row in enumerate(prices)}
     details = {}
     aligned = {}
@@ -122,8 +139,8 @@ def build_market_context(data_dir=DATA_DIR, sessions=5):
         rows, metadata = _read_rows(data_dir / config["filename"], wrapped=True)
         if name == "technical" and (
             metadata.get("symbol") != "^HSI"
-            or metadata.get("indicators") != {"RSI": [7, 14, 30], "BIAS": [60, 120]}
-            or metadata.get("methods") != {"RSI": "Wilder", "BIAS": "(Close - MA) / MA * 100"}
+            or metadata.get("indicators") != INDICATORS
+            or metadata.get("methods") != METHODS
         ):
             raise ValueError("technical: unexpected indicator definitions")
         if name == "volatility" and metadata.get("ticker") != "^HSIL":
@@ -166,21 +183,33 @@ def build_market_context(data_dir=DATA_DIR, sessions=5):
     daily = []
     for row in reversed(selected):
         previous = previous_by_date[row["Date"]]
+        elapsed_sessions = preceding_sessions(calendar, previous["Date"], row["Date"]) if previous else None
+        single_session = elapsed_sessions == 1
+        multi_session_change = None
+        if previous and elapsed_sessions is not None and elapsed_sessions > 1:
+            multi_session_change = {
+                "baseline_date": previous["Date"],
+                "baseline_close": previous["Close"],
+                "scheduled_sessions": elapsed_sessions,
+                "change_points": round(row["Close"] - previous["Close"], 4),
+                "change_percent": round((row["Close"] / previous["Close"] - 1) * 100, 4),
+            }
         daily.append({
             "date": row["Date"],
             "recency_rank": len(daily) + 1,
             "hsi": {
                 "open": row["Open"], "high": row["High"], "low": row["Low"], "close": row["Close"],
                 "volume": row["Volume"] if row["Volume"] != 0 else None,
-                "previous_close": previous["Close"] if previous else None,
-                "change_points": round(row["Close"] - previous["Close"], 4) if previous else None,
-                "change_percent": round((row["Close"] / previous["Close"] - 1) * 100, 4) if previous else None,
+                "previous_close": previous["Close"] if single_session else None,
+                "change_points": round(row["Close"] - previous["Close"], 4) if single_session else None,
+                "change_percent": round((row["Close"] / previous["Close"] - 1) * 100, 4) if single_session else None,
+                "multi_session_change": multi_session_change,
             },
             "indicators": {name: values.get(row["Date"]) for name, values in aligned.items()},
         })
 
     baseline = previous_by_date[first_date]
-    generated_at = datetime.now(ZoneInfo("Asia/Hong_Kong"))
+    generated_at = generated_at.astimezone(ZoneInfo("Asia/Hong_Kong"))
     return {
         "generated_at_hong_kong": generated_at.isoformat(),
         "as_of_hsi_date": as_of,
@@ -194,12 +223,17 @@ def build_market_context(data_dir=DATA_DIR, sessions=5):
             "hsi_high": max(row["High"] for row in selected),
             "hsi_low": min(row["Low"] for row in selected),
         },
+        "missing_sessions": missing_sessions,
+        "session_quality": quality,
         "interpretation_guidance": [
             "Give the latest HSI session more emphasis, followed by earlier sessions and the overall window; no numerical weighting or rating is defined.",
             "A source is current only when its latest date matches the HSI date. Never treat stale data as today's reading.",
             "Null indicates missing data; zero source volume is treated as unavailable. Do not infer missing values or forward-fill.",
+            "Missing scheduled sessions are disclosed; multi-session changes are not daily changes. Scheduled calendars may not reflect unscheduled closures.",
+            "Indicators calculated from a price series with missing sessions may be distorted; verify the underlying history before using them.",
             "Values may be delayed or provisional; describe the observation date and do not claim the market has closed.",
             "Use the supplied values and units; distinguish percentage changes from percentage-point changes. Do not invent causes or trading recommendations.",
+            "MACD line, signal and histogram are index points from the supplied 12/26/9 EMA definition. A positive histogram means the MACD line is above its signal; a negative histogram means it is below. Describe that position only. It is not a trading signal, and no alert threshold is defined; do not invent one.",
         ],
         "source_context": details,
         "daily_observations_newest_first": daily,

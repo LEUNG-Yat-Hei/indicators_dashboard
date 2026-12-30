@@ -32,8 +32,6 @@ class MarketAnalysisTests(unittest.TestCase):
             "daily_observations_newest_first": [{"date": "2026-01-05", "hsi": {"close": 100}}],
         }
         self.response = {
-            "rating": 3,
-            "rating_explanation": "近期表现偏强，但仍有不确定性。",
             "executive_summary": "当前市场表现略偏多。",
             "supporting_evidence": ["2026-01-05 恒指收盘 100 点。"],
             "counter_evidence": ["缺少更多反向证据。"],
@@ -54,21 +52,14 @@ class MarketAnalysisTests(unittest.TestCase):
         prompt = model.seen_messages[0][0].content
         self.assertIn("当前市场表现", prompt)
         self.assertIn("不要预测未来交易日走势", prompt)
+        self.assertIn("MACD（12, 26, 9）", prompt)
+        self.assertIn("不是买卖信号", prompt)
+        self.assertIn("不得自行添加阈值", prompt)
         self.assertNotIn("next-session outlook", prompt)
 
-    def test_allows_abstention(self):
-        result = self.run_chain({**self.response, "rating": None, "rating_explanation": "数据不足。"})
-        self.assertIsNone(result["analysis"]["rating"])
-
-    def test_accepts_rating_endpoints(self):
-        for rating in (-10, 10):
-            with self.subTest(rating=rating):
-                self.assertEqual(self.run_chain({**self.response, "rating": rating})["analysis"]["rating"], rating)
-
-    def test_rejects_invalid_ratings_and_missing_fields(self):
-        for rating in (-11, 11, 1.5, "5", True):
-            with self.subTest(rating=rating), self.assertRaises(OutputParserException):
-                self.run_chain({**self.response, "rating": rating})
+    def test_rejects_model_scores_and_missing_fields(self):
+        with self.assertRaises(OutputParserException):
+            self.run_chain({**self.response, "rating": 3})
         incomplete = {key: value for key, value in self.response.items() if key != "data_limitations"}
         with self.assertRaises(OutputParserException):
             self.run_chain(incomplete)
@@ -77,7 +68,7 @@ class MarketAnalysisTests(unittest.TestCase):
 class ToolIntegrationTests(unittest.IsolatedAsyncioTestCase):
     async def test_agent_binds_tools_executes_async_fmp_and_uses_result(self):
         response = {
-            "rating": 0, "rating_explanation": "资料有限。", "executive_summary": "中性。",
+            "executive_summary": "中性。",
             "supporting_evidence": ["资料有限。"], "counter_evidence": ["资料有限。"],
             "data_limitations": ["资料有限。"],
         }

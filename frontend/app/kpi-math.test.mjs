@@ -1,6 +1,12 @@
 import { strict as assert } from "node:assert";
 import { test } from "node:test";
-import { referencePositions, sparklinePath } from "./kpi-math.ts";
+import { previousChange, referencePositions, sparklinePath } from "./kpi-math.ts";
+
+test("change uses the immediately preceding observation without filling missing values", () => {
+  assert.equal(previousChange(52, [45, 50, 52]), 2);
+  assert.equal(previousChange(52, [45, null, 52]), null);
+  assert.equal(previousChange(null, [45, null]), null);
+});
 
 test("sparklines retain gaps and handle empty or constant data", () => {
   assert.equal(sparklinePath([null, null]), "");

@@ -18,11 +18,6 @@ from agent.tools.web_search import WebSearch
 class MarketAnalysis(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
-    rating: int | None = Field(
-        ge=-10, le=10, strict=True,
-        description="Integer from -10 (strong bearish/short bias) to +10 (strong bullish/buy bias), or null if insufficient evidence.",
-    )
-    rating_explanation: str = Field(min_length=1, description="Brief explanation of the rating or why it is unavailable.")
     executive_summary: str = Field(min_length=1, description="Concise Chinese executive summary of current market conditions as of the latest HSI data.")
     supporting_evidence: list[str] = Field(min_length=1, description="Dated observations supporting the assessment.")
     counter_evidence: list[str] = Field(min_length=1, description="Dated conflicting evidence or a statement that it is unavailable.")
@@ -30,14 +25,12 @@ class MarketAnalysis(BaseModel):
 
 
 SYSTEM_PROMPT = """你是香港市场研究助理。根据提供的数据，评估截至最新恒指数据日期的当前市场表现，不要预测未来交易日走势。
-使用简体中文，给出简洁的执行摘要与整数方向评分：
--10 表示极强看空／强烈偏向做空，0 表示中性或方向不明，+10 表示极强看多／强烈偏向买入。
-中间分值表达方向与观点强弱；评分不是收益预测、概率、保证或个人投资建议，也不是自动交易指令。
-数据不足以作出有根据的判断时，rating 必须为 null，并解释原因；不要把缺失信息当成中性证据。
+使用简体中文，给出简洁的执行摘要。不计算或提供评分、买卖建议或交易指令。
+数据不足以作出有根据的判断时说明原因；不要把缺失信息当成中性证据。
 
 分析原则：
 1. 优先考虑最新恒指交易日，其次是较早交易日，最后参考五个交易日的整体走势；不假装存在已验证的量化权重。
-2. 结合价格、RSI、BIAS、市场宽度、AH 股溢价及波幅指数的可用数据，同时指出支持与相反证据；指标并非确定性信号。
+2. 结合价格、RSI、BIAS、MACD（12, 26, 9）、市场宽度、AH 股溢价及波幅指数的可用数据，同时指出支持与相反证据；指标并非确定性信号。MACD 线、信号线与柱状均以指数点计。柱状为正表示 MACD 线高于信号线，为负表示低于信号线；这只说明两者的相对位置，不是买卖信号。MACD 不设警戒区间，不得自行添加阈值。
 3. 每个引用的数值必须来自输入或工具结果，并注明来源、指标、日期和单位；区分百分比与百分点，不得编造市场新闻、原因或缺失数值。
 4. 每个来源按自己的最新日期说明。过时数据不能称为最新恒指日的数据；数据可能延迟或尚未收盘。
 5. 指出关键风险和数据限制。评分反映当前观察，并非未来表现的保证；不得声称评分已经过回测。

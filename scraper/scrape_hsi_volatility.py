@@ -38,6 +38,15 @@ def download_history(period="max"):
         if not valid_date or day in dates:
             raise ValueError(f"Invalid or duplicate date in {TICKER} history: {day!r}")
         dates.add(day)
+    incomplete_latest = None
+    latest_day = max(dates)
+    latest_row = next(row for row in records if row["Date"] == latest_day)
+    if len(records) > 1 and latest_row["Close"] is None:
+        incomplete_latest = latest_day
+        records.remove(latest_row)
+        print(f"WARNING: {TICKER} close is missing on {latest_day}; using the latest complete observation")
+    for row in records:
+        day = row["Date"]
         for column in PRICE_COLUMNS:
             value = row[column]
             if (
@@ -47,10 +56,10 @@ def download_history(period="max"):
                 or (value < 0 if column == "Volume" else value <= 0)
             ):
                 raise ValueError(f"Invalid {column} value for {day}: {value!r}")
-    return sorted(records, key=lambda row: row["Date"])
+    return sorted(records, key=lambda row: row["Date"]), incomplete_latest
 
 
-def write_output(records, outdir):
+def write_output(records, outdir, incomplete_latest=None):
     outdir.mkdir(parents=True, exist_ok=True)
     output = outdir / FILENAME
     payload = {
@@ -65,6 +74,7 @@ def write_output(records, outdir):
             "data_as_of": records[-1]["Date"],
             "count": len(records),
             "date_range": [records[0]["Date"], records[-1]["Date"]],
+            "incomplete_latest_date": incomplete_latest,
         },
         "data": records,
     }
@@ -87,7 +97,8 @@ def main():
     parser.add_argument("--outdir", type=Path, default=DATA_DIR, help="output directory (default: repository data/)")
     parser.add_argument("--period", default="max", help="yfinance history period (default: max)")
     args = parser.parse_args()
-    write_output(download_history(args.period), args.outdir)
+    records, incomplete_latest = download_history(args.period)
+    write_output(records, args.outdir, incomplete_latest)
 
 
 if __name__ == "__main__":

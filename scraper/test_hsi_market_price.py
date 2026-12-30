@@ -97,8 +97,32 @@ class DownloadTodayTests(unittest.TestCase):
             hsi_market_price.download_today()
         self.assertEqual(self.path.read_bytes(), before)
 
-        self.set_history([{**self.rows[1], "Close": float("nan")}])
+        self.set_history([
+            {**self.rows[1], "Close": float("nan")},
+            {**self.rows[1], "Date": "2026-01-06"},
+        ])
         with self.assertRaisesRegex(ValueError, "invalid Close"):
+            hsi_market_price.download_today()
+        self.assertEqual(self.path.read_bytes(), before)
+
+    def test_missing_latest_close_keeps_newer_complete_rows(self):
+        complete = {**self.rows[1], "Date": "2026-01-06", "Close": 2.8}
+        incomplete = {**self.rows[1], "Date": "2026-01-07", "Close": float("nan")}
+        self.set_history([self.rows[1], complete, incomplete])
+
+        self.assertEqual(hsi_market_price.download_today(), "2026-01-07")
+        self.assertEqual(json.loads(self.path.read_text()), [*self.rows, complete])
+
+    def test_only_missing_latest_close_retains_existing_data(self):
+        before = self.path.read_bytes()
+        self.set_history([{**self.rows[1], "Close": float("nan")}])
+        self.assertEqual(hsi_market_price.download_today(), "2026-01-05")
+        self.assertEqual(self.path.read_bytes(), before)
+
+    def test_missing_close_before_requested_start_is_rejected(self):
+        before = self.path.read_bytes()
+        self.set_history([{**self.rows[0], "Close": float("nan")}])
+        with self.assertRaisesRegex(ValueError, "before the requested start"):
             hsi_market_price.download_today()
         self.assertEqual(self.path.read_bytes(), before)
 

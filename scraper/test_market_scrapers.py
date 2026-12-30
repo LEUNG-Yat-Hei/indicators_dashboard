@@ -81,6 +81,32 @@ class MarketScraperOutputTests(unittest.TestCase):
                 self.assertEqual(payload["data"][0]["Date"], dates[0])
                 self.assertIn("Close", payload["data"][0])
 
+    def test_ah_missing_latest_close_is_reported(self):
+        dates = [(date(2026, 1, 1) + timedelta(days=i)).isoformat() for i in range(31)]
+        raw = [{"date": day, "close": "130.0"} for day in dates[:-1]]
+        raw.append({"date": dates[-1], "close": None})
+        with patch.object(scrape_hsahp, "DATA_DIR", self.outdir), patch.object(
+            sys, "argv", ["scraper", "--force"]
+        ), patch.object(scrape_hsahp.requests, "Session"), patch.object(
+            scrape_hsahp, "fetch_value_history", return_value=raw
+        ), patch.object(scrape_hsahp, "warnings", return_value=[]):
+            self.assertEqual(scrape_hsahp.main(), 0)
+        payload = json.loads((self.outdir / "hsahp.json").read_text())
+        self.assertEqual(payload["meta"]["incomplete_latest_date"], dates[-1])
+        self.assertEqual(payload["meta"]["data_as_of"], dates[-2])
+
+    def test_breadth_missing_latest_series_is_reported(self):
+        dates = [(date(2026, 1, 1) + timedelta(days=i)).isoformat() for i in range(31)]
+        data_map = {
+            key: {"dates": dates, "values": [value] * 31}
+            for key, value in (("above_20", 20), ("above_50", 50), ("above_200", 80), ("close", 25000))
+        }
+        data_map["above_50"]["values"][-1] = None
+        raw = scrape_f10_breadth.find_embedded_series(f"const dataMap = {json.dumps(data_map)};")
+        self.assertIsNotNone(raw)
+        self.assertEqual(raw["incomplete_latest_date"], dates[-1])
+        self.assertEqual(raw["dates"][-1], dates[-2])
+
 
 if __name__ == "__main__":
     unittest.main()
